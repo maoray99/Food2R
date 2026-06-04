@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>RITH MONY POS & Stock v26.0 Cambodia Ultimate</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts for Khmer -->
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+  <!-- Html2Canvas Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- html2pdf.js Library សម្រាប់នាំចេញ PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  
+   <style>
+    body { font-family: 'Kantumruy Pro', sans-serif; -webkit-tap-highlight-color: transparent; }
+    
+    @media print {
+      body { background-color: white; color: black; }
+      .no-print { display: none !important; }
+      body * { visibility: hidden; }
+      #capture-receipt-area, #capture-receipt-area * { visibility: visible; }
+      #capture-receipt-area { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; border: none !important; }
+    }
+    
+    .zigzag-edge { position: relative; }
+    .zigzag-edge::after {
+      content: ""; position: absolute; bottom: -8px; left: 0; width: 100%; height: 8px;
+      background: linear-gradient(-45deg, transparent 4px, #ffffff 4px), linear-gradient(45deg, transparent 4px, #ffffff 4px);
+      background-size: 8px 12px;
+    }
+    
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col pb-28">
+
+  <!-- ================= 🔐 SCREEN: LOGIN ================= -->
+  <div id="login-screen" class="fixed inset-0 bg-slate-900/95 backdrop-blur-md z-[200] flex flex-col items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl text-center space-y-5 border border-slate-200">
+      <div class="flex flex-col items-center space-y-1.5 pb-2 border-b border-slate-100">
+         <div class="bg-indigo-100 text-indigo-600 p-4 rounded-full text-3xl shadow-inner mb-1"><i class="fa-solid fa-user-shield"></i></div>
+         <h2 class="text-base font-black text-slate-800">ប្រព័ន្ធគ្រប់គ្រង RITH MONY</h2>
+         <p class="text-[10px] text-slate-500 font-medium">សូមបញ្ចូលគណនី និងលេខកូដសម្ងាត់</p>
+      </div>
+      <div class="space-y-3.5 text-left pt-2">
+         <div>
+             <label class="block text-[9px] font-bold text-slate-500 mb-1"><i class="fa-solid fa-user"></i> ឈ្មោះគណនី (Username)៖</label>
+             <div class="relative">
+                 <input type="text" id="login-username-input" value="admin" placeholder="ឈ្មោះអ្នកប្រើប្រាស់" class="w-full p-3 pl-9 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 bg-slate-50 transition-all">
+                 <i class="fa-solid fa-user absolute left-3.5 top-3.5 text-slate-400 text-[10px]"></i>
+             </div>
+         </div>
+         <div>
+             <label class="block text-[9px] font-bold text-slate-500 mb-1"><i class="fa-solid fa-key"></i> លេខកូដសម្ងាត់ (Password)៖</label>
+             <div class="relative">
+                 <input type="password" id="login-password-input" value="1234" placeholder="••••" class="w-full p-3 pl-9 border border-slate-200 rounded-xl text-xs font-black tracking-widest text-slate-800 outline-none focus:border-indigo-500 bg-slate-50 transition-all">
+                 <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-[10px]"></i>
+             </div>
+         </div>
+      </div>
+      <button onclick="verifyUserLogin()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3.5 rounded-xl text-xs transition-transform active:scale-95 shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-1.5 mt-2">
+        <i class="fa-solid fa-right-to-bracket"></i> ចូលប្រព័ន្ធ (Sign In)
+      </button>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[50] hidden opacity-0 transition-opacity duration-300"></div>
+
+  <!-- ================= TOP STATUS BAR ================= -->
+  <div class="bg-slate-900 text-white text-[10px] px-3 py-1.5 flex justify-between items-center sticky top-0 z-40 no-print shadow-sm">
+    <div class="flex items-center gap-1.5">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_#f59e0b] animate-pulse" id="sync-indicator"></span>
+      <span class="font-bold text-slate-300 text-[10px]" id="sync-status">កំពុងតភ្ជាប់ទៅ Google Sheet...</span>
+    </div>
+    <div class="flex items-center gap-3">
+        <span class="bg-indigo-500 text-white px-2 py-0.5 rounded text-[8px] font-black uppercase shadow-sm" id="user-role-badge">ADMIN</span>
+        <button onclick="logout()" class="text-rose-400 hover:text-rose-500 font-bold flex items-center gap-1 bg-slate-800 px-2 py-0.5 rounded transition-colors"><i class="fa-solid fa-right-from-bracket text-[9px]"></i> ចាកចេញ</button>
+        <span id="clock" class="text-slate-400 font-mono">--:--</span>
+    </div>
+  </div>
+
+  <!-- ================= NAVBAR ================= -->
+  <nav class="bg-indigo-600 text-white shadow-md p-3 mx-2 mt-2 rounded-xl flex justify-between items-center no-print">
+    <div class="flex items-center gap-2.5">
+      <div class="bg-white/20 p-2 rounded-lg backdrop-blur-sm shadow-inner">
+        <i class="fa-solid fa-store text-sm"></i>
+      </div>
+      <div>
+        <h1 id="nav-shop-name" class="text-sm font-black tracking-wide leading-none mb-1">RITH MONY</h1>
+        <p class="text-[9px] text-indigo-100 font-medium">ប្រព័ន្ធគ្រប់គ្រងស្តុក និងលក់ (V26.0 Ultimate)</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="toggleModal('apiConfigModal')" class="bg-white/10 hover:bg-white/20 px-2 py-1 rounded text-[9px] border border-indigo-400 flex items-center gap-1 transition-all"><i class="fa-solid fa-link"></i> កំណត់ API</button>
+      <button onclick="toggleCartDrawer()" class="relative p-2.5 bg-white/10 rounded-xl hover:bg-white/20 transition-colors lg:hidden active:scale-95 border border-indigo-400 shadow-sm z-30">
+        <i class="fa-solid fa-cart-shopping text-white text-sm"></i>
+        <span id="cart-badge-mobile" class="absolute -top-2 -right-2 bg-rose-500 text-white text-[10px] font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-indigo-600 shadow-md">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ================= TOAST NOTIFICATION ================= -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 bg-slate-850 text-white px-4 py-2.5 rounded-full text-[10px] font-bold shadow-2xl transition-all duration-300 transform -translate-y-28 opacity-0 z-[100] flex items-center gap-2 w-max max-w-[90%] pointer-events-none">
+    <i class="fa-solid fa-circle-check text-emerald-400" id="toast-icon"></i>
+    <span id="toast-msg">សារជូនដំណឹង</span>
+  </div>
+
+  <!-- ================= MAIN CONTAINER ================= -->
+  <div class="w-full p-2.5 flex-grow overflow-x-hidden no-print">
+    
+    <!-- 📊 TAB: DASHBOARD -->
+    <div id="tab-dashboard" class="tab-content block space-y-3 pb-20">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-center">
+          <div class="flex items-center justify-between mb-1.5">
+            <p class="text-[10px] font-bold text-slate-500 uppercase">លក់ថ្ងៃនេះ</p>
+            <i class="fa-solid fa-dollar-sign text-emerald-500 bg-emerald-50 p-2 rounded-lg text-xs"></i>
+          </div>
+          <h3 id="dash-sales" class="text-sm font-black text-emerald-600 font-mono">0 ៛</h3>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-center">
+          <div class="flex items-center justify-between mb-1.5">
+            <p class="text-[10px] font-bold text-slate-500 uppercase">ចំណាយថ្ងៃនេះ</p>
+            <i class="fa-solid fa-wallet text-rose-500 bg-rose-50 p-2 rounded-lg text-xs"></i>
+          </div>
+          <h3 id="dash-exp" class="text-sm font-black text-rose-600 font-mono">0 ៛</h3>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm border-l-4 border-l-amber-400 flex flex-col justify-center relative overflow-hidden">
+          <div class="flex items-center justify-between mb-1.5">
+            <p class="text-[10px] font-bold text-slate-500 uppercase">ជិតអស់ស្តុក</p>
+            <i class="fa-solid fa-triangle-exclamation text-amber-500 bg-amber-50 p-2 rounded-lg text-xs"></i>
+          </div>
+          <h3 id="dash-low" class="text-sm font-black text-amber-600 font-mono">0</h3>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-center">
+          <div class="flex items-center justify-between mb-1.5">
+            <p class="text-[10px] font-bold text-slate-500 uppercase">ម៉ូយសរុប</p>
+            <i class="fa-solid fa-users text-blue-500 bg-blue-50 p-2 rounded-lg text-xs"></i>
+          </div>
+          <h3 id="dash-cust" class="text-sm font-black text-slate-700 font-mono">0</h3>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm mt-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-2 mb-2">
+          <h4 class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5"><i class="fa-solid fa-clock-rotate-left text-indigo-500"></i> ប្រតិបត្តិការលក់ចុងក្រោយ</h4>
+        </div>
+        <div class="overflow-x-auto max-h-[220px]">
+          <table class="w-full text-left border-collapse"><tbody id="dash-recent-tbody" class="divide-y divide-slate-100 font-semibold text-slate-600"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🛒 TAB: SALES (POS) -->
+    <div id="tab-sales" class="tab-content hidden space-y-2.5">
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm space-y-3 sticky top-10 z-10 backdrop-blur-md bg-white/90">
+        <div class="flex gap-2 items-center">
+          <div class="relative flex-grow">
+            <select id="cust-select" onchange="cart=[]; renderCart();" class="w-full p-2.5 pl-8 border border-slate-200 rounded-xl text-[11px] font-bold text-indigo-700 bg-indigo-50/50 outline-none appearance-none focus:border-indigo-400 transition-colors"></select>
+            <i class="fa-solid fa-user absolute left-3 top-3 text-indigo-400 text-[10px]"></i>
+          </div>
+          <button onclick="toggleModal('customerModal')" class="bg-indigo-100 text-indigo-700 w-10 h-10 rounded-xl flex items-center justify-center font-black active:scale-95 transition-transform shadow-sm"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <div class="flex gap-2 items-center">
+          <div class="relative flex-grow">
+            <i class="fa-solid fa-search absolute left-3 top-3 text-slate-400 text-[10px]"></i>
+            <input type="text" oninput="filterPOS(this.value)" placeholder="ស្វែងរកប្រហិត និងបាតេ..." class="w-full pl-8 pr-3 py-2.5 border border-slate-200 rounded-xl text-[11px] outline-none focus:border-indigo-400 bg-slate-50 transition-colors">
+          </div>
+          <button onclick="toggleModal('expenseModal')" class="bg-rose-50 text-rose-650 px-3 h-10 rounded-xl text-[10px] font-bold border border-rose-100 whitespace-nowrap active:bg-rose-100 flex items-center gap-1.5 transition-colors shadow-sm"><i class="fa-solid fa-wallet"></i> ចំណាយ</button>
+        </div>
+      </div>
+      <!-- 💡 Card Grid: បន្ថែម pt-6 ដើម្បីទម្លាក់ Card ចុះក្រោមបន្តិច ឱ្យមើលទៅស្រឡះស្អាតដូច Version 7.9 ដើម -->
+      <div id="pos-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5 pb-20 pt-8"></div>
+    </div>
+
+    <!-- 📦 TAB: STOCK (លាក់បើជា Staff) -->
+    <div id="tab-stock" class="tab-content hidden space-y-3 admin-only">
+      <div class="flex justify-between items-center bg-white p-3 rounded-2xl border border-slate-200 shadow-sm sticky top-10 z-10">
+        <div class="flex gap-1 bg-slate-100 p-1 rounded-xl">
+          <button onclick="renderStock('all')" class="bg-white text-slate-700 shadow-sm text-[10px] px-3 py-1.5 rounded-lg font-bold transition-all">ទាំងអស់</button>
+          <button onclick="renderStock('low')" class="text-slate-500 text-[10px] px-3 py-1.5 rounded-lg font-bold transition-all hover:bg-white focus:bg-white focus:text-rose-600">ជិតអស់</button>
+        </div>
+        <button onclick="openProductModal()" class="bg-indigo-600 active:bg-indigo-700 text-white text-[10px] px-3 py-2 rounded-xl font-bold shadow-md shadow-indigo-600/30 flex items-center gap-1.5 transition-colors"><i class="fa-solid fa-plus"></i> ថែមទំនិញ</button>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden pb-24">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+            <tr><th class="p-3 font-bold">ទំនិញ</th><th class="p-3 text-right font-bold">តម្លៃលក់</th><th class="p-3 text-center font-bold">ស្តុក</th><th class="p-3 text-center">សកម្មភាព</th></tr>
+          </thead>
+          <tbody id="stock-tbody" class="divide-y divide-slate-100 font-semibold text-slate-700"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 📄 TAB: REPORTS (លាក់បើជា Staff) -->
+    <div id="tab-reports" class="tab-content hidden space-y-3 pb-36 font-semibold admin-only">
+      <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm space-y-3 sticky top-10 z-10 no-print">
+        <div class="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-xl">
+          <button onclick="changeReportPeriod('daily')" id="btn-period-daily" class="period-btn bg-indigo-600 text-white shadow-xs text-[10px] py-2.5 rounded-lg font-black transition-all border border-indigo-200">ប្រចាំថ្ងៃ</button>
+          <button onclick="changeReportPeriod('weekly')" id="btn-period-weekly" class="period-btn text-slate-500 text-[10px] py-2.5 rounded-lg font-black transition-all">ប្រចាំសប្តាហ៍</button>
+          <button onclick="changeReportPeriod('monthly')" id="btn-period-monthly" class="period-btn text-slate-500 text-[10px] py-2.5 rounded-lg font-black transition-all">ប្រចាំខែ</button>
+          <button onclick="changeReportPeriod('yearly')" id="btn-period-yearly" class="period-btn text-slate-500 text-[10px] py-2.5 rounded-lg font-black transition-all">ប្រចាំឆ្នាំ</button>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-2 text-[10px] font-bold text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-150">
+            <div>
+                <label class="block mb-1 text-slate-500"><i class="fa-solid fa-calendar-day"></i> ពីថ្ងៃទី៖</label>
+                <input type="date" id="report-date-start" onchange="onManualDateChange()" class="w-full border border-slate-200 bg-white p-2 rounded-lg outline-none font-bold text-slate-800 focus:border-indigo-400">
+            </div>
+            <div>
+                <label class="block mb-1 text-slate-500"><i class="fa-solid fa-calendar-day"></i> ដល់ថ្ងៃទី៖</label>
+                <input type="date" id="report-date-end" onchange="onManualDateChange()" class="w-full border border-slate-200 bg-white p-2 rounded-lg outline-none font-bold text-slate-800 focus:border-indigo-400">
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="triggerZReport()" class="flex-1 bg-slate-900 active:bg-black text-white text-[11px] py-2.5 rounded-xl font-bold shadow-lg shadow-slate-900/30 flex items-center justify-center gap-1.5 transition-transform active:scale-95"><i class="fa-solid fa-print"></i> របាយការណ៍លក់</button>
+            <button onclick="triggerStockReport()" class="flex-1 bg-indigo-600 active:bg-indigo-700 text-white text-[11px] py-2.5 rounded-xl font-bold shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-1.5 transition-transform active:scale-95"><i class="fa-solid fa-boxes-stacked"></i> របាយការណ៍ស្តុក (PDF)</button>
+        </div>
+      </div>
+      
+      <div id="print-area" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+            <h3 class="font-black text-xs text-indigo-700 flex items-center gap-1.5"><i class="fa-solid fa-chart-line"></i> របាយការណ៍បិទបញ្ជី <span id="report-period-title" class="text-rose-600 font-bold">ប្រចាំថ្ងៃ</span></h3>
+        </div>
+
+        <div class="bg-indigo-50/50 p-4 rounded-xl border border-indigo-100/60 space-y-3.5 text-[11px] shadow-sm">
+          <div class="text-[9.5px] text-indigo-750 font-bold bg-indigo-100/60 px-2.5 py-1.5 rounded-lg flex items-center justify-between border border-indigo-200 mb-1 shadow-inner">
+             <span><i class="fa-solid fa-calendar-day mr-1"></i> កាលបរិច្ឆេទចម្រាញ់៖</span><span id="report-date-display" class="font-mono">--/--/----</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-600 font-bold"><span>១. ចំណូលលក់សរុប (Revenue):</span><span id="rep-rev" class="font-bold text-indigo-700 text-xs font-mono">0 ៛</span></div>
+          <div class="flex justify-between items-center text-slate-500 font-medium"><span>- ថ្លៃដើមទំនិញសរុប (COGS):</span><span id="rep-cost" class="font-mono text-slate-700">0 ៛</span></div>
+          <div class="flex justify-between items-center text-rose-500 font-medium"><span>- ការចំណាយសរុប (Expenses):</span><span id="rep-exp" class="font-mono text-rose-600">0 ៛</span></div>
+          <div class="flex justify-between items-center text-amber-700 bg-amber-50 px-2 py-1.5 rounded-md border border-amber-100 font-bold"><span>២. ថ្លៃដើម + ចំណាយសរុប៖</span><span id="rep-total-capital" class="font-mono font-extrabold text-amber-800">0 ៛</span></div>
+          <div class="flex justify-between items-center text-emerald-600 font-black border-t border-dashed border-indigo-200 pt-3 mt-1 text-xs"><span>៣. ប្រាក់ចំណេញសុទ្ធ (Profit):</span><span id="rep-profit" class="text-[14px] font-black font-mono bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 text-emerald-700 shadow-sm">0 ៛</span></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <h4 class="text-[10px] font-bold text-slate-500 uppercase tracking-wider"><i class="fa-solid fa-clipboard-list"></i> បញ្ជីទំនិញលក់ចេញ</h4>
+          <div class="overflow-y-auto max-h-[160px] border border-slate-100 rounded-xl">
+            <table class="w-full text-[10px] border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b text-slate-400">
+                  <th class="text-left p-2 font-semibold">ទំនិញ</th><th class="text-center p-2 font-semibold w-12">ចេញ</th><th class="text-center p-2 font-semibold w-20">ដើមរាយ</th><th class="text-right p-2 font-semibold">សរុបលក់</th>
+                </tr>
+              </thead>
+              <tbody id="report-tbody" class="divide-y divide-slate-100 font-mono text-slate-700 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 pt-2">
+          <h4 class="text-[10px] font-bold text-rose-600 uppercase tracking-wider"><i class="fa-solid fa-file-invoice-dollar"></i> បញ្ជីការចំណាយផ្សេងៗ</h4>
+          <div class="overflow-y-auto max-h-[140px] border border-slate-100 rounded-xl">
+            <table class="w-full text-[10px] border-collapse">
+              <thead>
+                <tr class="bg-rose-50 border-b text-rose-700">
+                  <th class="text-left p-2 font-semibold">កាលបរិច្ឆេទ</th><th class="text-left p-2 font-semibold">ការពិពណ៌នាចំណាយ</th><th class="text-right p-2 font-semibold w-24">ទឹកប្រាក់ចំណាយ</th>
+                </tr>
+              </thead>
+              <tbody id="report-expenses-tbody" class="divide-y divide-slate-100 font-mono text-slate-700 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mt-3 mb-16">
+        <h3 class="text-[11px] font-bold text-slate-700 mb-3 border-b border-slate-100 pb-2 flex items-center gap-2"><i class="fa-solid fa-receipt text-indigo-500"></i> ប្រវត្តិវិក្កយបត្រដែលបានលក់</h3>
+        <div class="overflow-y-auto max-h-[260px] rounded-xl border border-slate-150">
+          <table class="w-full text-left border-collapse text-[10px]">
+            <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 sticky top-0 z-10">
+              <tr><th class="p-2.5">លេខវិក្កយបត្រ</th><th class="p-2.5">ឈ្មោះម៉ូយ</th><th class="p-2.5">អ្នកលក់</th><th class="p-2 text-right">ទឹកប្រាក់សរុប</th><th class="p-2 text-center w-14">មើល</th></tr>
+            </thead>
+            <tbody id="invoice-history-tbody" class="divide-y divide-slate-100 font-semibold text-slate-700 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⚙️ TAB: SETTINGS -->
+    <div id="tab-settings" class="tab-content hidden space-y-4 pb-36 px-2.5 admin-only">
+      <!-- 🏢 ការកំណត់ក្រុមហ៊ុន/ហាង (CRUD to Sheets) -->
+      <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-sm font-black text-indigo-700 border-b border-slate-100 pb-3 flex items-center gap-2"><i class="fa-solid fa-store bg-indigo-50 p-2 rounded-lg text-indigo-600"></i> ព័ត៌មានក្រុមហ៊ុន / ហាង</h3>
+          <div class="space-y-3">
+              <div><label class="block text-[10px] font-bold text-slate-550 mb-1">ឈ្មោះហាង (Shop Name)</label><input type="text" id="cfg-shop-name" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold outline-none bg-slate-50 focus:bg-white focus:border-indigo-400 transition-colors"></div>
+              <div><label class="block text-[10px] font-bold text-slate-555 mb-1">លេខទូរសព្ទ (Phone)</label><input type="text" id="cfg-shop-phone" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold font-mono outline-none bg-slate-50 focus:bg-white focus:border-indigo-400 transition-colors"></div>
+              <div><label class="block text-[10px] font-bold text-slate-555 mb-1">អាសយដ្ឋាន (Address)</label><input type="text" id="cfg-shop-address" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold outline-none bg-slate-50 focus:bg-white focus:border-indigo-400 transition-colors"></div>
+              <div><label class="block text-[10px] font-bold text-slate-555 mb-1">សារជូនពរ (Footer Message)</label><input type="text" id="cfg-shop-footer" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold outline-none bg-slate-50 focus:bg-white focus:border-indigo-400 transition-colors"></div>
+          </div>
+          <div class="pt-2">
+              <button onclick="saveSystemConfig()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3.5 rounded-xl text-xs shadow-md shadow-indigo-600/20 active:scale-95 transition-transform flex items-center justify-center gap-1.5"><i class="fa-solid fa-cloud-arrow-up"></i> រក្សាទុកព័ត៌មានទៅកាន់ Sheet</button>
+          </div>
+      </div>
+
+      <!-- 👥 គ្រប់គ្រងគណនីបុគ្គលិក & Admin -->
+      <div class="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="text-sm font-black text-indigo-700 border-b border-slate-100 pb-3 flex items-center gap-2"><i class="fa-solid fa-users-gear bg-indigo-50 p-2 rounded-lg text-indigo-600"></i> គ្រប់គ្រងគណនី (Users)</h3>
+          <div class="space-y-3.5 bg-slate-50/50 p-4 rounded-2xl border border-slate-150">
+             <h4 class="text-[10px] font-black text-indigo-600 uppercase"><i class="fa-solid fa-user-plus mr-1"></i> បន្ថែម ឬកែប្រែគណនី</h4>
+             <input type="hidden" id="usr-id-hidden">
+             <div class="space-y-2">
+                 <div><input type="text" id="usr-name" placeholder="ឈ្មោះគណនី (Username)" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold outline-none bg-white focus:border-indigo-400"></div>
+                 <div><input type="text" id="usr-pass" placeholder="លេខកូដសម្ងាត់ (Password)" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold outline-none bg-white font-mono focus:border-indigo-400"></div>
+                 <div>
+                     <select id="usr-role" class="w-full p-3 border border-slate-200 rounded-xl text-xs font-bold outline-none bg-white font-semibold text-slate-700 focus:border-indigo-400">
+                        <option value="staff">បុគ្គលិកលក់ (Staff)</option>
+                        <option value="admin">អ្នកគ្រប់គ្រង (Admin)</option>
+                     </select>
+                 </div>
+              </div>
+             <div class="flex gap-2 pt-2">
+                 <button onclick="resetUserForm()" class="w-1/3 py-3 bg-slate-200 text-slate-655 rounded-xl text-[10px] font-bold hover:bg-slate-300">សំអាត</button>
+                 <button onclick="saveUserAccount()" class="w-2/3 py-3 bg-indigo-600 text-white rounded-xl text-[10px] font-bold shadow-md shadow-indigo-655/20 hover:bg-indigo-700">រក្សាទុកគណនី</button>
+             </div>
+          </div>
+          <div class="space-y-2">
+             <h4 class="text-[10px] font-black text-slate-500 uppercase"><i class="fa-solid fa-list-check mr-1"></i>  បញ្ជីគណនីក្នុងប្រព័ន្ធ</h4>
+             <div class="overflow-x-auto rounded-xl border border-slate-150">
+                 <table class="w-full text-left border-collapse">
+                     <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200"><tr><th class="p-2.5">គណនី</th><th class="p-2.5">កូដសម្ងាត់</th><th class="p-2.5">តួនាទី</th><th class="p-2.5 text-center w-12">លុប</th></tr></thead>
+                     <tbody id="users-tbody" class="divide-y divide-slate-100 bg-white font-semibold text-slate-700"></tbody>
+                 </table>
+             </div>
+          </div>
+      </div>
+  </div>
+
+  <!-- ================= BOTTOM NAVIGATION BAR ================= -->
+  <nav id="bottom-nav" class="bg-white h-[65px] flex items-center justify-around fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 shadow-[0_-5px_20px_rgba(0,0,0,0.05)] pb-safe no-print px-2 gap-1 rounded-t-2xl">
+    <button onclick="switchTab('dashboard')" id="nav-btn-dashboard" class="nav-btn active-nav flex-1 flex flex-col items-center justify-center h-full text-indigo-600 font-bold transition-all">
+      <i class="fa-solid fa-chart-pie text-[20px] mb-1"></i><span class="text-[9px]">ស្ថិតិ</span>
+    </button>
+    <button onclick="switchTab('sales')" id="nav-btn-sales" class="nav-btn flex-1 flex flex-col items-center justify-center h-full text-slate-400 hover:text-indigo-500 transition-all">
+      <i class="fa-solid fa-cash-register text-[20px] mb-1"></i><span class="text-[9px]">លក់</span>
+    </button>
+    <button onclick="switchTab('stock')" id="nav-btn-stock" class="nav-btn admin-only flex-1 flex flex-col items-center justify-center h-full text-slate-400 hover:text-indigo-500 transition-all">
+      <i class="fa-solid fa-boxes-stacked text-[20px] mb-1"></i><span class="text-[9px]">ស្តុក</span>
+    </button>
+    <button onclick="switchTab('reports')" id="nav-btn-reports" class="nav-btn admin-only flex-1 flex flex-col items-center justify-center h-full text-slate-400 hover:text-indigo-500 transition-all">
+      <i class="fa-solid fa-file-invoice-dollar text-[20px] mb-1"></i><span class="text-[9px]">របាយការណ៍</span>
+    </button>
+    <button onclick="switchTab('settings')" id="nav-btn-settings" class="nav-btn admin-only flex-1 flex flex-col items-center justify-center h-full text-slate-400 hover:text-indigo-500 transition-all">
+      <i class="fa-solid fa-sliders text-[20px] mb-1"></i><span class="text-[9px]">ការកំណត់</span>
+    </button>
+  </nav>
+
+  <!-- ================= 📱 MOBILE BOTTOM DRAWER: CART ================= -->
+  <div id="cart-drawer" class="fixed inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-15px_40px_rgba(0,0,0,0.3)] z-[60] transform translate-y-full transition-transform duration-300 ease-out flex flex-col max-h-[85vh] pb-safe no-print">
+    <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-3xl">
+      <h3 class="text-xs font-black text-indigo-700 flex items-center gap-2"><i class="fa-solid fa-basket-shopping text-sm"></i> កន្ត្រកកម្មង់ទិញ</h3>
+      <button onclick="toggleCartDrawer()" class="w-8 h-8 bg-white border border-slate-200 rounded-full flex items-center justify-center text-slate-655 shadow-sm active:bg-slate-100 transition-colors"><i class="fa-solid fa-chevron-down"></i></button>
+    </div>
+    <div class="p-3 overflow-y-auto flex-grow space-y-2 bg-slate-100/50" id="cart-list-mobile"></div>
+    
+    <div class="p-4 bg-white border-t border-slate-100 shadow-[0_-5px_10px_rgba(0,0,0,0.02)] space-y-3">
+      <div>
+         <label class="block text-[10px] font-bold text-slate-500 mb-1.5"><i class="fa-solid fa-wallet"></i> វិធីទូទាត់ប្រាក់៖</label>
+         <div class="grid grid-cols-2 gap-2">
+             <button type="button" id="pay-cash-btn" onclick="selectPayment('សាច់ប្រាក់')" class="py-2.5 rounded-xl text-[10px] font-black border-2 border-indigo-600 bg-indigo-50 text-indigo-700 flex items-center justify-center gap-1.5 transition-all shadow-inner"><i class="fa-solid fa-money-bill-wave"></i> សាច់ប្រាក់</button>
+             <button type="button" id="pay-bank-btn" onclick="selectPayment('ធនាគារ')" class="py-2.5 rounded-xl text-[10px] font-black border border-slate-200 bg-white text-slate-500 flex items-center justify-center gap-1.5 transition-all"><i class="fa-solid fa-credit-card"></i> ធនាគារ</button>
+         </div>
+      </div>
+      <div class="flex justify-between items-center pt-1.5 border-t border-dashed border-slate-200 mt-2">
+        <span class="text-[12px] font-black text-slate-700 uppercase">ប្រាក់សរុបរួម៖</span>
+        <span id="cart-total-mobile" class="text-rose-600 text-[22px] font-black font-mono bg-rose-50 px-2 py-1 rounded-lg border border-rose-100">0 ៛</span>
+      </div>
+      <button onclick="processCheckout()" class="w-full bg-emerald-600 active:bg-emerald-700 text-white font-bold py-3.5 rounded-2xl text-xs flex justify-center items-center gap-2 shadow-lg shadow-emerald-600/30 transition-transform active:scale-95 mt-2"><i class="fa-solid fa-circle-check text-lg"></i> ទូទាត់ និងកាត់ស្តុក</button>
+    </div>
+  </div>
+
+  <!-- ================= 🧾 RECEIPT PREVIEW MODAL ================= -->
+  <div id="receiptModal" class="fixed inset-0 flex items-center justify-center hidden p-4 z-[80] no-print">
+    <div class="max-w-xs w-full flex flex-col transform transition-all">
+      
+      <!-- វិក្កយបត្រ Area -->
+      <div id="capture-receipt-area" class="bg-white p-5 text-slate-900 zigzag-edge pb-10 shadow-2xl relative">
+        <div class="text-center mb-4">
+          <h2 id="rec-shop-name" class="font-black text-2xl tracking-wider mb-1 uppercase text-slate-950">RITH MONY</h2>
+          <p id="rec-shop-contact" class="text-[9px] text-slate-700 font-bold mb-2">ទូរសព្ទ៖ -- / អាសយដ្ឋាន៖ --</p>
+          <span class="text-[9px] text-slate-800 font-black uppercase tracking-widest bg-slate-100 px-3 py-1 rounded-full border border-slate-200 inline-block" id="rec-type-title">វិក្កយបត្រ (RECEIPT)</span>
+        </div>
+        
+        <div class="receipt-dashed"></div>
+        
+        <div class="text-[10px] font-mono text-slate-800 mb-2 space-y-1.5 font-bold">
+          <div class="flex justify-between" id="row-inv"><span>Doc No:</span><span id="rec-inv-id">#0000</span></div>
+          <div class="flex justify-between" id="row-date"><span>Date:</span><span id="rec-date"></span></div>
+          <div class="flex justify-between" id="row-cashier"><span>Cashier:</span><span id="rec-seller-name" class="uppercase">--</span></div>
+          <div class="flex justify-between" id="row-cust"><span>Cust:</span><span id="rec-customer">អតិថិជនទូទៅ</span></div>
+          <div class="flex justify-between" id="row-pay"><span>Pay By:</span><span id="rec-payment-method" class="border border-slate-300 px-1 rounded-sm">សាច់ប្រាក់</span></div>
+        </div>
+        
+        <div class="receipt-dashed"></div>
+        
+        <!-- តុល្យភាពតារាងរចនាថ្មី -->
+        <div class="min-h-[50px] max-h-[35vh] overflow-y-auto mb-2 pr-1">
+          <table class="w-full text-[10px] font-mono text-slate-900 font-bold">
+            <thead>
+              <tr class="text-slate-600 border-b border-slate-300">
+                <th class="text-left pb-1.5" id="th-item">ទំនិញ(Item)</th>
+                <th class="text-center pb-1.5 w-12" id="th-qty">ចំនួន</th>
+                <th class="text-right pb-1.5" id="th-total">សរុប</th>
+              </tr>
+            </thead>
+            <tbody id="rec-items-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="receipt-dashed"></div>
+
+        <div class="flex justify-between items-center font-black text-slate-900 my-4 font-mono">
+          <span class="text-[13px]" id="rec-total-label">សរុបទឹកប្រាក់ (TOTAL)</span>
+          <span id="rec-grand-total" class="text-[20px]">0 ៛</span>
+        </div>
+        
+        <!-- សម្រាប់បង្ហាញរបាយការណ៍ Z-Report ឬ ស្តុក -->
+        <div id="dynamic-receipt-extras" class="hidden text-[10px] font-mono border-t-2 border-slate-900 pt-2 mb-2 space-y-2 font-bold"></div>
+
+        <div class="receipt-dashed"></div>
+        <p id="rec-shop-footer-msg" class="text-center text-[10px] text-slate-800 font-bold mt-4">សូមអរគុណ ជូនពររកស៊ីមានបាន!</p>
+      </div>
+
+      <!-- ផ្ទាំងបញ្ជាពីក្រោមវិក្កយបត្រ -->
+      <div class="flex flex-col gap-2 mt-4 bg-slate-800/80 p-3 rounded-2xl backdrop-blur-md no-print border border-slate-700 shadow-xl">
+        <div class="flex gap-2" id="receipt-normal-controls">
+          <button onclick="closeModal('receiptModal')" class="flex-1 py-3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold rounded-xl text-[11px] transition-colors active:scale-95 shadow-sm">បិទផ្ទាំង</button>
+          <button onclick="window.print()" class="flex-1 py-3 bg-indigo-600 text-white font-extrabold rounded-xl text-[11px] transition-colors active:scale-95 shadow-sm"><i class="fa-solid fa-print"></i> ព្រីន</button>
+        </div>
+        <!-- ប៊ូតុងពណ៌ក្រហមសម្រាប់របាយការណ៍ស្តុក ដើម្បីនាំចេញជា PDF -->
+        <button id="btn-pdf-export" onclick="exportReceiptToPDF()" class="hidden w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-extrabold rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-md shadow-rose-600/20">
+          <i class="fa-solid fa-file-pdf"></i> 📥 ទាញយកជា PDF (Download PDF)
+        </button>
+        <button id="btn-image-save" onclick="saveSlipAsImage()" class="w-full py-3 bg-emerald-600 text-white font-extrabold rounded-xl text-[11px] flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-md shadow-emerald-600/20">
+          <i class="fa-solid fa-file-image text-xs"></i> 📸 រក្សាទុកជារូបភាព (Save Image)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Config Modal -->
+  <div id="apiConfigModal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white p-5 rounded-3xl w-[90%] max-w-sm z-[70] hidden shadow-2xl transform scale-95 opacity-0 transition-all">
+    <h3 class="text-xs font-black mb-4 text-indigo-700 border-b border-slate-100 pb-3 flex items-center gap-1.5"><i class="fa-solid fa-link"></i> កំណត់ API Link របស់បង</h3>
+    <div class="space-y-3 mb-5">
+      <label class="block text-[9px] font-bold text-slate-400">Google Sheets API Link៖</label>
+      <input type="text" id="api-url-input" class="w-full p-3 border border-slate-200 rounded-xl text-[9px] font-mono outline-none bg-slate-50 focus:bg-white focus:border-indigo-400 transition-all">
+    </div>
+    <div class="flex gap-2">
+      <button onclick="closeModal('apiConfigModal')" class="flex-grow p-2.5 bg-slate-100 text-slate-655 rounded-xl text-[10px] font-bold">បិទ</button>
+      <button onclick="saveAPIUrl()" class="flex-grow p-2.5 bg-indigo-600 text-white rounded-xl text-[10px] font-bold shadow-md active:bg-indigo-700">រក្សាទុក Link</button>
+    </div>
+  </div>
+
+  <!-- Product Modal -->
+  <div id="productModal" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center hidden p-4 z-[70] no-print">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden transform transition-all relative">
+      <div class="bg-slate-50 p-4 border-b border-slate-100 flex justify-between items-center">
+        <h3 id="modal-title" class="text-xs font-black text-indigo-700 flex items-center gap-1.5"><i class="fa-solid fa-box-open text-indigo-500"></i> បន្ថែមទំនិញថ្មី</h3>
+        <button onclick="closeFormModal()" class="text-slate-400 hover:text-rose-500"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-5 max-h-[70vh] overflow-y-auto space-y-4">
+        <input type="hidden" id="p-id">
+        <div class="flex flex-col items-center relative">
+            <div id="img-preview-box" class="w-24 h-24 rounded-2xl bg-slate-100 border-2 border-dashed border-indigo-200 flex flex-col items-center justify-center text-indigo-400 overflow-hidden relative cursor-pointer hover:bg-slate-200 transition-colors shadow-inner" onclick="document.getElementById('p-image-input').click()">
+                <i class="fa-solid fa-cloud-arrow-up text-2xl mb-1"></i><span class="text-[8px] font-semibold">ដាក់រូបភាព</span>
+            </div>
+            <input type="file" id="p-image-input" class="hidden" accept="image/*" onchange="convertImageToBase64(this)">
+            <input type="hidden" id="p-base64">
+        </div>
+        
+        <div class="space-y-3">
+          <div><label class="block text-[9px] font-bold text-slate-500 mb-1">ឈ្មោះទំនិញ *</label><input type="text" id="p-name" placeholder="ឈ្មោះផលិតផល" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] font-bold outline-none focus:border-indigo-400 bg-slate-50 focus:bg-white transition-all"></div>
+          <div class="flex gap-3">
+            <div class="w-1/2"><label class="block text-[9px] font-bold text-slate-500 mb-1">ខ្នាត/ឯកតា</label><input type="text" id="p-unit" placeholder="ឧ. 1Kg, ដប" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] outline-none focus:border-indigo-400 bg-slate-50 focus:bg-white transition-all"></div>
+            <div class="w-1/2"><label class="block text-[9px] font-bold text-slate-500 mb-1">ប្រភេទ</label>
+                <select id="p-category" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] outline-none bg-slate-50 font-bold text-slate-700 focus:border-indigo-400 transition-all"><option value="ប្រហិត">ប្រហិត</option><option value="បាតេ">បាតេ</option><option value="ភេសជ្ជៈ">ភេសជ្ជៈ</option><option value="ផ្សេងៗ">ផ្សេងៗ</option></select>
+            </div>
+          </div>
+          <div class="flex gap-3">
+            <div class="w-1/2"><label class="block text-[9px] font-bold text-slate-500 mb-1">ថ្លៃដើម (៛)</label><input type="number" id="p-cost" placeholder="0" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] font-mono outline-none focus:border-indigo-400 bg-slate-50 focus:bg-white transition-all"></div>
+            <div class="w-1/2"><label class="block text-[9px] font-bold text-slate-500 mb-1">តម្លៃលក់ (៛) *</label><input type="number" id="p-price" placeholder="0" class="w-full p-3 border border-indigo-200 rounded-xl text-[11px] font-mono outline-none text-indigo-700 font-bold bg-indigo-50/50 focus:border-indigo-500 transition-all"></div>
+          </div>
+          <div class="flex gap-3">
+            <div class="w-1/2"><label class="block text-[9px] font-bold text-slate-500 mb-1">ស្តុកបច្ចុប្បន្ន *</label><input type="number" id="p-stock" placeholder="0" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] font-mono outline-none focus:border-indigo-400 bg-slate-50 focus:bg-white transition-all"></div>
+            <div class="w-1/2"><label class="block text-[9px] font-bold text-rose-500 mb-1">ប្រកាសអាសន្ន</label><input type="number" id="p-alert" value="5" class="w-full p-3 border border-rose-200 rounded-xl text-[11px] font-mono outline-none text-rose-600 bg-rose-50/50 focus:border-rose-400 transition-all"></div>
+          </div>
+        </div>
+      </div>
+      <div class="p-4 border-t border-slate-100 flex gap-2 bg-slate-50">
+          <button onclick="closeFormModal()" class="w-1/3 p-3 bg-white text-slate-655 rounded-xl text-[11px] font-bold border border-slate-200 shadow-sm active:scale-95 transition-transform">បោះបង់</button>
+          <button onclick="saveProduct()" class="w-2/3 p-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[11px] font-bold shadow-md shadow-indigo-600/30 active:scale-95 transition-transform flex justify-center items-center gap-1.5"><i class="fa-solid fa-cloud-arrow-up"></i> រក្សាទុកទិន្នន័យ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customer Modal -->
+  <div id="customerModal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white p-5 rounded-3xl w-[90%] max-w-sm z-[70] hidden shadow-2xl transform scale-95 opacity-0 transition-all">
+    <h3 class="text-xs font-black mb-4 text-indigo-700 border-b border-slate-100 pb-3 flex items-center gap-1.5"><i class="fa-solid fa-user-plus text-xs"></i> ចុះឈ្មោះម៉ូយថ្មី</h3>
+    <div class="space-y-3 mb-4">
+      <input type="text" id="cust-name" placeholder="ឈ្មោះអតិថិជន" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] outline-none font-bold bg-slate-50 focus:bg-white focus:border-indigo-400 transition-all">
+      <input type="tel" id="cust-phone" placeholder="លេខទូរសព្ទ" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] outline-none font-mono bg-slate-50 focus:bg-white focus:border-indigo-400 transition-all">
+    </div>
+    <div class="flex gap-2">
+      <button onclick="closeModal('customerModal')" class="flex-1 p-3 bg-slate-100 text-slate-655 rounded-xl text-[11px] font-bold active:bg-slate-200">បោះបង់</button>
+      <button onclick="submitCustomer()" class="flex-1 p-3 bg-indigo-600 text-white rounded-xl text-[11px] font-bold shadow-md active:bg-indigo-700">ចុះឈ្មោះ</button>
+    </div>
+  </div>
+
+  <!-- Expense Modal -->
+  <div id="expenseModal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white p-5 rounded-3xl w-[90%] max-w-sm z-[70] hidden shadow-2xl transform scale-95 opacity-0 transition-all">
+    <h3 class="text-xs font-black mb-4 text-rose-600 border-b border-slate-100 pb-3"><i class="fa-solid fa-wallet mr-1"></i> កត់ត្រាការចំណាយ</h3>
+    <div class="space-y-3 mb-5">
+      <input type="text" id="e-desc" placeholder="ចំណាយលើអ្វី?" class="w-full p-3 border border-slate-200 rounded-xl text-[11px] outline-none font-bold bg-slate-50 focus:bg-white focus:border-rose-400 transition-all">
+      <div class="relative">
+        <input type="number" id="e-amt" placeholder="0" class="w-full p-3 pr-8 border border-rose-200 rounded-xl text-[11px] outline-none font-mono text-rose-600 font-bold bg-rose-50/10 focus:border-rose-500">
+        <span class="absolute right-3 top-3 text-[11px] font-bold text-rose-400">៛</span>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="closeModal('expenseModal')" class="flex-1 p-3 bg-slate-100 text-slate-655 rounded-xl text-[11px] font-bold active:bg-slate-200">បោះបង់</button>
+      <button onclick="saveExp()" class="flex-1 p-3 bg-rose-600 text-white rounded-xl text-[11px] font-bold shadow-md shadow-rose-600/30 active:bg-rose-700">កត់ត្រាចូល</button>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT LOGIC ================= -->
+  <script>
+    // 💡 អថេរ និងអនុគមន៍ទាំងអស់ត្រូវប្រកាសនៅលើគេបង្អស់ (Top-Level Scope) ការពារកំហុស undefined ទាំងអស់
+    let db = { products: [], customers: [], salesHistory: [], expenses: [], users: [] };
+    let cart = [];
+    let endpoint = "https://script.google.com/macros/s/AKfycbwVopFk8X_cX92QEzz-3MbO3fUztvSUrdITFYcF7pvd_U59-yDdI4bO5OMaEjIV_oYU0A/exec";
+    let activeModal = null; 
+    let reportPeriod = 'daily'; 
+    let currentPaymentMethod = 'សាច់ប្រាក់';
+    let systemConfig = { shopName: "RITH MONY", shopPhone: "012 345 678", shopAddress: "ភ្នំពេញ", shopFooter: "សូមអរគុណ ជូនពររកស៊ីមានបាន!", adminPassword: "1234" };
+    let loggedInUser = null;
+
+    const fallbackProducts = [
+        { id: "P1", name: "ប្រហិតសាច់គោ (Premium)", unit: "គីឡូ", category: "ប្រហិត", cost: 12000, price: 16000, stock: 45, alert: 5, imagebase64: "" },
+        { id: "P2", name: "ប្រហិតសាច់ជ្រូករសជាតិខ្ទឹមស", unit: "គីឡូ", category: "ប្រហិត", cost: 10000, price: 14000, stock: 60, alert: 5, imagebase64: "" },
+        { id: "P3", name: "បាតេសាច់មាន់បំពង", unit: "គីឡូ", category: "បាតេ", cost: 15000, price: 20000, stock: 12, alert: 3, imagebase64: "" },
+        { id: "P4", name: "ប្រហិតត្រីសហការចិន", unit: "កញ្ចប់", category: "ប្រហិត", cost: 8000, price: 12000, stock: 3, alert: 5, imagebase64: "" }
+    ];
+
+    // 💡 ធានាការ Login ចូលភ្លាមៗ (Root Admin Priority Bypass - ដូចកំណែ V18 ដើម ដែលដំណើរការស្រួល)
+    window.verifyUserLogin = function() {
+        const uInput = document.getElementById('login-username-input').value.trim().toLowerCase();
+        const pInput = document.getElementById('login-password-input').value.trim();
+        
+        if (!uInput || !pInput) {
+            alert("សូមបញ្ចូល Username និង Password!");
+            return;
+        }
+        
+        // 🛡️ Root Admin Bypass
+        if (uInput === 'admin' && pInput === '1234') {
+            loggedInUser = { username: 'admin', role: 'admin', userid: 'USR_ADMIN' };
+            document.getElementById('user-role-badge').innerText = "ADMIN";
+            applyAdminUI();
+            switchTab('dashboard'); 
+            document.getElementById('login-screen').classList.add('hidden');
+            showMsg("ចូលប្រើប្រាស់ជោគជ័យ!");
+            return;
+        }
+
+        let matchedUser = (db.users || []).find(usr => usr && usr.username && usr.username.toLowerCase() === uInput && String(usr.password) === pInput);
+        
+        if (matchedUser) {
+            loggedInUser = matchedUser;
+            document.getElementById('user-role-badge').innerText = matchedUser.username.toUpperCase() + " (" + matchedUser.role.toUpperCase() + ")";
+            applyAdminUI();
+            switchTab('dashboard'); 
+            document.getElementById('login-screen').classList.add('hidden');
+            showMsg("ចូលប្រើប្រាស់ជោគជ័យ!");
+        } else { 
+            showMsg("ឈ្មោះគណនី ឬលេខកូដមិនត្រឹមត្រូវទេ!", true); 
+        }
+    }
+
+    function showMsg(msg, isErr=false) {
+        const t = document.getElementById('toast'); 
+        if(!t) return;
+        document.getElementById('toast-msg').innerText = msg;
+        t.className = `fixed top-24 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-full text-[10px] font-bold shadow-xl transition-all duration-300 z-[100] flex items-center gap-2 w-max max-w-[90%] transform translate-y-0 opacity-100 ${isErr ? 'bg-rose-500 text-white' : 'bg-slate-800 text-white'}`;
+        document.getElementById('toast-icon').className = isErr ? "fa-solid fa-triangle-exclamation text-white" : "fa-solid fa-circle-check text-emerald-400";
+        setTimeout(() => { 
+            t.classList.remove('translate-y-0', 'opacity-100'); 
+            t.classList.add('-translate-y-28', 'opacity-0'); 
+        }, 3000);
+    }
+
+    function toggleModal(id) {
+        const m = document.getElementById(id); const ov = document.getElementById('modal-overlay');
+        if(!m || !ov) return;
+        if(m.classList.contains('hidden')) {
+            if(activeModal && activeModal !== id) toggleModal(activeModal);
+            const drawer = document.getElementById('cart-drawer');
+            if(drawer && !drawer.classList.contains('translate-y-full')) drawer.classList.add('translate-y-full'); 
+            ov.classList.remove('hidden'); setTimeout(()=>ov.classList.replace('opacity-0', 'opacity-100'), 10);
+            m.classList.remove('hidden'); setTimeout(()=>m.classList.replace('scale-95','scale-100'), 10);
+            setTimeout(()=>m.classList.replace('opacity-0','opacity-100'), 10);
+            activeModal = id; ov.onclick = closeAllModals;
+        } else {
+            m.classList.replace('scale-100','scale-95'); m.classList.replace('opacity-100','opacity-0');
+            setTimeout(()=>m.classList.add('hidden'), 200);
+            ov.classList.replace('opacity-100', 'opacity-0'); setTimeout(()=>ov.classList.add('hidden'), 200);
+            activeModal = null;
+        }
+    }
+    
+    function closeAllModals() { 
+        if(activeModal) toggleModal(activeModal); 
+        const drawer = document.getElementById('cart-drawer');
+        if(drawer && !drawer.classList.contains('translate-y-full')) toggleCartDrawer();
+    }
+    
+    function closeModal(id) { toggleModal(id); }
+
+    function switchTab(id) {
+        document.querySelectorAll('.tab-content').forEach(e => { e.classList.remove('block'); e.classList.add('hidden'); });
+        const tab = document.getElementById('tab-' + id); if (tab) { tab.classList.remove('hidden'); tab.classList.add('block'); }
+        document.querySelectorAll('.nav-btn').forEach(e => { e.classList.remove('text-indigo-600', 'active-nav', 'font-bold'); e.classList.add('text-slate-400'); });
+        const activeNavBtn = document.getElementById(`nav-btn-${id}`);
+        if(activeNavBtn) { activeNavBtn.classList.remove('text-slate-400'); activeNavBtn.classList.add('text-indigo-600', 'active-nav', 'font-bold'); }
+    }
+
+    function applyAdminUI() {
+        if (!loggedInUser) return;
+        if (loggedInUser.role === 'staff') { 
+            document.querySelectorAll('.admin-only').forEach(el => {
+                el.classList.add('hidden');
+                el.style.setProperty('display', 'none', 'important');
+            }); 
+        } else { 
+            document.querySelectorAll('.admin-only').forEach(el => {
+                el.classList.remove('hidden');
+                el.style.removeProperty('display');
+            }); 
+        }
+    }
+
+    function logout() { loggedInUser = null; document.getElementById('login-screen').classList.remove('hidden'); }
+
+    const standardizeDataList = (arr, type) => {
+        if (!Array.isArray(arr)) return [];
+        return arr.map(item => {
+            let lower = {};
+            for (let k in item) { lower[k.toLowerCase().trim()] = item[k]; }
+
+            if (type === 'products') {
+                return {
+                    id: String(lower.id || lower.productid || `P${Date.now()}`),
+                    name: String(lower.name || lower.productname || 'មិនមានឈ្មោះ'),
+                    unit: String(lower.unit || 'ឯកតា'),
+                    category: String(lower.category || 'ទូទៅ'),
+                    cost: Number(lower.cost || 0),
+                    price: Number(lower.price || 0),
+                    stock: Number(lower.stock || lower.stockleft || 0),
+                    alert: Number(lower.alert || 5),
+                    imagebase64: String(lower.imagebase64 || lower.image || '')
+                };
+            }
+            if (type === 'customers') {
+                return {
+                    customerid: String(lower.customerid || lower.id || `C${Date.now()}`),
+                    customername: String(lower.customername || lower.name || 'អតិថិជន'),
+                    phone: String(lower.phone || '')
+                };
+            }
+            if (type === 'sales') {
+                return {
+                    invoiceid: String(lower.invoiceid || lower.id || ''),
+                    date: String(lower.date || ''),
+                    customerid: String(lower.customerid || ''),
+                    customername: String(lower.customername || 'អតិថិជនទូទៅ'),
+                    productid: String(lower.productid || ''),
+                    productname: String(lower.productname || ''),
+                    qty: Number(lower.qty || 0),
+                    pricesold: Number(lower.pricesold || lower.price || 0),
+                    total: Number(lower.total || 0),
+                    seller: String(lower.seller || 'Admin'),
+                    paymentmethod: String(lower.paymentmethod || 'សាច់ប្រាក់')
+                };
+            }
+            if (type === 'users') {
+                return {
+                    userid: String(lower.userid || lower.id || ''),
+                    username: String(lower.username || ''),
+                    password: String(lower.password || ''),
+                    role: String(lower.role || 'staff')
+                };
+            }
+            if (type === 'expenses') {
+                return {
+                    date: String(lower.date || ''),
+                    description: String(lower.description || lower.desc || ''),
+                    amount: Number(lower.amount || lower.amt || 0)
+                }
+            }
+            return lower; 
+        });
+    }
+
+    const getSafeDate = (d) => {
+        if(!d) return '';
+        try {
+            const dateObj = new Date(d);
+            if(isNaN(dateObj)) return String(d).split('T')[0].substring(0, 10);
+            return new Date(dateObj.getTime() - (dateObj.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+        } catch(e) { return String(d).split('T')[0].substring(0, 10); }
+    };
+
+    const getLocalDate = () => {
+        const d = new Date();
+        return new Date(d.getTime() - (d.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+    };
+
+    window.saveAPIUrl = function() {
+        const urlInput = document.getElementById('api-url-input').value.trim();
+        if (!urlInput.startsWith("https://")) {
+            return showMsg("សូមបញ្ចូល Link Google App Script API ឲ្យបានត្រឹមត្រូវ!", true);
+        }
+        try { localStorage.setItem('rithmony_api_endpoint', urlInput); } catch(e) {}
+        endpoint = urlInput;
+        showMsg("រក្សាទុក API Link រួចរាល់! ប្រព័ន្ធកំពុងតភ្ជាប់ឡើងវិញ...");
+        closeModal('apiConfigModal');
+        fetchAPI();
+    }
+
+    async function fetchAPI() {
+      if(!endpoint) {
+          applyFallbackData();
+          return;
+      }
+      try { document.getElementById('sync-status').innerText = "កំពុងទាញទិន្នន័យ..."; document.getElementById('sync-indicator').className = "w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"; } catch(e){}
+
+      try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3000);
+          const response = await fetch(`${endpoint}?action=getAppData`, { method: 'GET', signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (response.ok) {
+              const data = await response.json();
+              if (data) { handleIncomingData(data); return; }
+          }
+      } catch (e) {
+          console.warn("Standard Fetch blocked, trying JSONP fallback...");
+      }
+
+      const cbName = "jsonp_" + Date.now();
+      window[cbName] = function(data) {
+        if (data) { handleIncomingData(data); } else { applyFallbackData(); }
+        delete window[cbName]; const s = document.getElementById(cbName); if(s) s.remove();
+      };
+
+      const script = document.createElement('script');
+      script.id = cbName; script.src = `${endpoint}?action=getAppData&callback=${cbName}`;
+      script.onerror = function() {
+          console.warn("API Connection failed, applying Offline Fallback...");
+          applyFallbackData(); delete window[cbName]; script.remove();
+      };
+      document.body.appendChild(script);
+    }
+
+    function handleIncomingData(data) {
+        db.products = standardizeDataList(data.products || data.Products, 'products'); 
+        db.customers = standardizeDataList(data.customers || data.Customers, 'customers');
+        db.salesHistory = standardizeDataList(data.salesHistory || data.saleshistory || data.SalesHistory, 'sales'); 
+        db.expenses = standardizeDataList(data.expenses || data.Expenses, 'expenses'); 
+        
+        let fetchedUsers = standardizeDataList(data.users || data.Users, 'users');
+        if (fetchedUsers.length > 0) { db.users = fetchedUsers; }
+        
+        let settingsArray = standardizeDataList(data.settings || data.Settings || data.Sitting, 'settings');
+        if (settingsArray.length > 0) {
+           const cloudCfg = settingsArray[0];
+           systemConfig.shopName = cloudCfg.shopname || "RITH MONY"; 
+           systemConfig.shopPhone = cloudCfg.shopphone || "012 345 678";
+           systemConfig.shopAddress = cloudCfg.shopaddress || "ភ្នំពេញ"; 
+           systemConfig.shopFooter = cloudCfg.shopfooter || "សូមអរគុណ ជូនពររកស៊ីមានបាន!";
+           applySystemConfig();
+        }
+        syncUI(); 
+        try { document.getElementById('sync-status').innerText = "ភ្ជាប់ Google Sheet រួចរាល់"; document.getElementById('sync-indicator').className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_#10b981]"; } catch(e){}
+    }
+
+    function applyFallbackData() {
+        db.products = JSON.parse(JSON.stringify(fallbackProducts));
+        syncUI();
+        try { document.getElementById('sync-status').innerText = "ទម្រង់ស្វ័យប្រវត្ត (Offline Mode)"; document.getElementById('sync-indicator').className = "w-2.5 h-2.5 rounded-full bg-indigo-500 shadow-[0_0_8px_#6366f1]"; } catch(e){}
+    }
+
+    function syncUI() {
+      try {
+        renderDash(); renderPOS(); renderStock(); renderReports();
+        const sel = document.getElementById('cust-select'); 
+        if(sel) {
+            sel.innerHTML = '<option value="WALKIN">អតិថិជនទូទៅ</option>';
+            db.customers.forEach(c => sel.innerHTML += `<option value="${c.customerid}">${c.customername}</option>`);
+        }
+      } catch(e){ console.error("UI Sync Error:", e); }
+    }
+
+    function applySystemConfig() {
+      try {
+        document.getElementById('nav-shop-name').innerText = systemConfig.shopName;
+        document.getElementById('rec-shop-name').innerText = systemConfig.shopName;
+        document.getElementById('rec-shop-contact').innerText = `ទូរសព្ទ: ${systemConfig.shopPhone} / អាសយដ្ឋាន: ${systemConfig.shopAddress}`;
+        document.getElementById('rec-shop-footer-msg').innerText = systemConfig.shopFooter;
+        document.getElementById('cfg-shop-name').value = systemConfig.shopName;
+        document.getElementById('cfg-shop-phone').value = systemConfig.shopPhone;
+        document.getElementById('cfg-shop-address').value = systemConfig.shopAddress;
+        document.getElementById('cfg-shop-footer').value = systemConfig.shopFooter;
+      } catch(e){}
+    }
+
+    function renderDash() {
+      try {
+        const today = getLocalDate();
+        const sTotal = db.salesHistory.filter(s => getSafeDate(s.date) === today).reduce((sum,s)=>sum+Number(s.total||0),0);
+        const eTotal = db.expenses.filter(e => getSafeDate(e.date) === today).reduce((sum,e)=>sum+Number(e.amount||0),0);
+        const low = db.products.filter(p => Number(p.stock||0) <= Number(p.alert||0)).length;
+        
+        document.getElementById('dash-sales').innerText = sTotal.toLocaleString()+' ៛';
+        document.getElementById('dash-exp').innerText = eTotal.toLocaleString()+' ៛';
+        document.getElementById('dash-low').innerText = low;
+        document.getElementById('dash-cust').innerText = db.customers.length;
+
+        const rb = document.getElementById('dash-recent-tbody'); 
+        if(!rb) return;
+        rb.innerHTML='';
+        
+        const recentSales = [...db.salesHistory].reverse().slice(0, 5);
+        if(recentSales.length === 0) {
+            rb.innerHTML = `<tr><td colspan="3" class="p-4 text-center text-[10px] text-slate-400">មិនទាន់មានប្រតិបត្តិការទេ</td></tr>`;
+        } else {
+            recentSales.forEach(s => {
+                rb.innerHTML += `
+                <tr class="border-b border-slate-50 hover:bg-slate-50">
+                    <td class="p-3 text-indigo-600 font-mono text-[10px] font-bold">#${s.invoiceid||'--'}</td>
+                    <td class="p-3 text-[11px] truncate max-w-[100px] text-slate-700 font-bold">${s.customername||'អតិថិជនទូទៅ'}</td>
+                    <td class="p-3 text-right font-black text-emerald-600 text-[11px] font-mono">${Number(s.total||0).toLocaleString()} ៛</td>
+                </tr>`;
+            });
+        }
+      } catch(e){ console.error("Dashboard Error:", e); }
+    }
+
+    // 💡 គំរូ Card UI ដ៏ស្រស់ស្អាតដូច V7.9 ដើម និងគំរាបចុះក្រោមបន្តិច
+    function renderPOS(q='') {
+      try {
+        const grid = document.getElementById('pos-grid'); 
+        if(!grid) return;
+        grid.innerHTML = '';
+        db.products.filter(p => (p.name||'').toLowerCase().includes(q.toLowerCase())).forEach(p => {
+            const stock = p.stock || 0; const alertLvl = p.alert || 0;
+            const isLow = stock <= alertLvl;
+            const bg = isLow ? 'bg-rose-500 shadow-rose-500/50 animate-pulse' : 'bg-indigo-500 shadow-indigo-500/50';
+            const disable = stock <= 0 ? 'opacity-50 grayscale' : '';
+            
+            let imgDisplay = `<div class="absolute inset-0 w-full h-full items-center justify-center text-slate-350"><i class="fa-solid fa-box-open text-4xl"></i></div>`;
+            if (p.imagebase64 && p.imagebase64.length > 100) { 
+                imgDisplay = `<img src="${p.imagebase64}" class="w-full inset-0 h-full object-cover" onerror="this.style.display='none';">`;
+            }
+            
+            grid.innerHTML += `
+            <div onclick="addCart('${p.id}')" class="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col relative active:scale-95 transition-transform cursor-pointer hover:shadow-md ${disable}">
+                <span class="absolute top-2 right-2 text-[9px] font-bold text-white px-2 py-0.5 rounded shadow-sm z-10 ${bg}">ស្តុក: ${stock} ${p.unit||''}</span>
+                
+                <div class="w-full h-28 bg-slate-100 flex items-center justify-center relative">
+                   ${imgDisplay}
+                   ${stock <= 0 ? '<div class="absolute inset-0 bg-white/70 flex items-center justify-center"><span class="bg-rose-600 text-white text-[10px] font-bold px-2 py-1 rounded shadow-md">អស់ស្តុក</span></div>' : ''}
+                </div>
+
+                <div class="p-2.5 flex flex-col flex-grow bg-white">
+                    <h4 class="text-[11px] font-bold text-slate-800 line-clamp-2 leading-tight">${p.name||'--'}</h4>
+                    <div class="flex justify-between items-end mt-2 pt-2 border-t border-slate-50">
+                        <span class="text-[12px] font-black text-indigo-600 font-mono">${Number(p.price||0).toLocaleString()} ៛</span>
+                        <div class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center shadow-sm active:bg-indigo-100"><i class="fa-solid fa-plus text-[10px]"></i></div>
+                    </div>
+                </div>
+            </div>`;
+        });
+      } catch(e) {}
+    }
+
+    window.addCart = function(id) {
+        const p = db.products.find(x => x.id === id);
+        if(!p || p.stock <= 0) return showMsg("ទំនិញនេះអស់ស្តុកហើយ!", true); 
+        let it = cart.find(x => x.id === id);
+        if(it) { 
+            if (it.qty >= p.stock) return showMsg("ចំនួនលើសស្តុកដែលមាន!", true);
+            it.qty++; 
+        } else { 
+            let price = p.price; const cid = document.getElementById('cust-select') ? document.getElementById('cust-select').value : 'WALKIN';
+            if(cid!=='WALKIN') { 
+                const his = db.salesHistory.filter(s => s.customerid===cid && s.productid===id); 
+                if(his.length>0) { price = his[his.length-1].pricesold; showMsg("ទាញតម្លៃម៉ូយចាស់"); } 
+            }
+            cart.push({id: p.id, name: p.name, price: price, qty: 1, unit: p.unit}); 
+        }
+        const badge = document.getElementById('cart-badge-mobile'); if(badge) { badge.classList.add('scale-150'); setTimeout(()=>badge.classList.remove('scale-150'), 200); }
+        renderCart();
+    }
+
+    function renderCart() {
+        const containerMobile = document.getElementById('cart-list-mobile'); let h = '', tot = 0, c = 0;
+        cart.forEach((i,x) => {
+            tot += i.price*i.qty; c += i.qty;
+            h += `
+            <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex justify-between items-center text-[10px] font-bold shadow-sm gap-2">
+                <div class="flex-grow pr-1 min-w-0">
+                   <p class="truncate text-slate-800 font-bold leading-tight text-[11px]">${i.name}</p>
+                   <div class="flex items-center gap-1 mt-1.5">
+                       <input type="number" onchange="cart[${x}].price=Number(this.value);renderCart()" value="${i.price}" class="w-16 p-1 border border-indigo-200 rounded-md text-center font-mono text-indigo-700 bg-indigo-50/50 outline-none font-bold">
+                       <span class="text-[8px] text-slate-400 font-normal">៛/${i.unit||''}</span>
+                   </div>
+                </div>
+                <div class="flex items-center gap-3 shrink-0 pr-1 bg-slate-50 p-1.5 rounded-lg border border-slate-150">
+                   <button onclick="cart[${x}].qty--;if(cart[${x}].qty<=0)cart.splice(${x},1);renderCart()" class="w-6 h-6 rounded-full bg-white text-rose-500 shadow-sm active:scale-90 transition-transform"><i class="fa-solid fa-minus text-[10px]"></i></button>
+                   <span class="w-4 text-center font-mono text-[12px] font-black">${i.qty}</span>
+                   <button onclick="cart[${x}].qty++;renderCart()" class="w-6 h-6 rounded-full bg-white text-emerald-500 shadow-sm active:scale-90 transition-transform"><i class="fa-solid fa-plus text-[10px]"></i></button>
+                </div>
+            </div>`;
+        });
+        if (containerMobile) containerMobile.innerHTML = h || `<div class="flex flex-col items-center justify-center py-10 text-slate-300"><i class="fa-solid fa-cart-arrow-down text-5xl mb-3 opacity-50"></i><p class="text-[11px] font-bold">កន្ត្រកទទេ</p></div>`;
+        try { document.getElementById('cart-total-mobile').innerText = tot.toLocaleString()+' ៛'; document.getElementById('cart-badge-mobile').innerText = c; } catch(e){}
+    }
+
+    window.processCheckout = async function() {
+      if(cart.length===0) return showMsg("សូមជ្រើសរើសទំនិញចូលកន្ត្រកសិន!", true);
+      const selectEl = document.getElementById('cust-select');
+      let cid = "WALKIN"; let cname = "អតិថិជនទូទៅ";
+      if (selectEl && selectEl.selectedIndex >= 0) { cid = selectEl.value; cname = selectEl.options[selectEl.selectedIndex].text; }
+
+      const inv = "INV-"+Math.floor(1000 + Math.random() * 9000); 
+      const td = getLocalDate();
+      let rHtml = ''; let gTot = 0; const currentSeller = loggedInUser ? loggedInUser.username : "ADMIN";
+      
+      cart.forEach(i => {
+          const p = db.products.find(x=>x.id===i.id); if(p) p.stock -= i.qty; 
+          const sub = i.price*i.qty; gTot += sub;
+          db.salesHistory.push({invoiceid:inv, date:td, customername:cname, productid:i.id, productname:i.name, qty:i.qty, total:sub, seller:currentSeller, paymentmethod:currentPaymentMethod});
+          rHtml += `<tr class="font-bold"><td class="py-2.5 truncate max-w-[120px] text-[10px]">${i.name}</td><td class="text-center py-2.5">${i.qty}</td><td class="text-right py-2.5 font-mono text-[11px]">${sub.toLocaleString()}</td></tr>`;
+      });
+      
+      try {
+          document.getElementById('rec-inv-id').innerText = "#" + inv; 
+          document.getElementById('rec-date').innerText = new Date().toLocaleString('km-KH'); 
+          document.getElementById('rec-seller-name').innerText = currentSeller.toUpperCase(); 
+          document.getElementById('rec-payment-method').innerText = currentPaymentMethod;
+          document.getElementById('row-cashier').classList.remove('hidden');
+          document.getElementById('row-cust').classList.remove('hidden');
+          document.getElementById('row-pay').classList.remove('hidden');
+          document.getElementById('th-qty').innerText = "ចំនួន";
+          document.getElementById('rec-items-body').innerHTML = rHtml; 
+          document.getElementById('rec-total-label').innerText = "សរុបទឹកប្រាក់ (TOTAL)"; 
+          document.getElementById('rec-grand-total').innerText = gTot.toLocaleString()+' ៛'; 
+          document.getElementById('dynamic-receipt-extras').innerHTML = ''; 
+          document.getElementById('rec-type-title').innerText = "វិក្កយបត្រ (RECEIPT)"; 
+          document.getElementById('btn-pdf-export').classList.add('hidden');
+          document.getElementById('btn-image-save').classList.remove('hidden');
+      } catch(e){
+          console.error("Receipt setting error handled safely");
+      }
+
+      postData('checkout', { invoiceId: inv, customerName: cname, cart: cart, paymentMethod: currentPaymentMethod, seller: currentSeller });
+      cart = []; 
+      try { document.getElementById('cart-badge-mobile').innerText = "0"; document.getElementById('cart-total-mobile').innerText = "0 ៛"; } catch(e){}
+      
+      renderStock(); 
+      toggleCartDrawer(); 
+      setTimeout(() => { 
+          toggleModal('receiptModal'); 
+          showMsg("ទូទាត់ប្រាក់ជោគជ័យ!"); 
+      }, 350); 
+    }
+
+    window.toggleCartDrawer = toggleCartDrawer;
+    function toggleCartDrawer() {
+        const d = document.getElementById('cart-drawer'); const ov = document.getElementById('modal-overlay');
+        if(!d || !ov) return;
+        if(d.classList.contains('translate-y-full')){
+            if(activeModal) toggleModal(activeModal); 
+            ov.classList.remove('hidden'); setTimeout(()=>ov.classList.replace('opacity-0', 'opacity-100'), 10);
+            ov.style.zIndex = "50"; d.style.zIndex = "60"; ov.onclick = toggleCartDrawer;
+            d.classList.remove('translate-y-full'); renderCart();
+        } else {
+            d.classList.add('translate-y-full');
+            ov.classList.replace('opacity-100', 'opacity-0'); setTimeout(()=>ov.classList.add('hidden'), 300);
+            ov.onclick = closeAllModals; 
+        }
+    }
+
+    window.selectPayment = function(method) {
+        currentPaymentMethod = method;
+        const cashBtn = document.getElementById('pay-cash-btn'); const bankBtn = document.getElementById('pay-bank-btn');
+        if(!cashBtn || !bankBtn) return;
+        if (method === 'សាច់ប្រាក់') {
+            cashBtn.className = "py-2.5 rounded-xl text-[10px] font-black border-2 border-indigo-600 bg-indigo-50 text-indigo-700 flex items-center justify-center gap-1.5 transition-all shadow-inner";
+            bankBtn.className = "py-2.5 rounded-xl text-[10px] font-black border border-slate-200 bg-white text-slate-500 flex items-center justify-center gap-1.5 transition-all";
+        } else {
+            cashBtn.className = "py-2.5 rounded-xl text-[10px] font-black border border-slate-200 bg-white text-slate-500 flex items-center justify-center gap-1.5 transition-all";
+            bankBtn.className = "py-2.5 rounded-xl text-[10px] font-black border-2 border-emerald-600 bg-emerald-50 text-emerald-700 flex items-center justify-center gap-1.5 transition-all shadow-inner";
+        }
+    };
+
+    window.filterPOS = function(val) { renderPOS(val); };
+    window.renderStock = renderStock;
+
+    function renderStock(f='all') {
+      try {
+        const tb = document.getElementById('stock-tbody'); 
+        if(!tb) return;
+        tb.innerHTML='';
+        db.products.forEach(p => {
+            if(f==='low' && p.stock > p.alert) return;
+            let imgDisplay = `<div class="w-8 h-8 rounded-lg bg-slate-50 flex items-center justify-center text-slate-455 shrink-0 inline-flex mr-2 border border-slate-200 shadow-inner"><i class="fa-solid fa-box text-[10px]"></i></div>`;
+            const imgSrc = (p.imagebase64 && typeof p.imagebase64 === 'string' && p.imagebase64.startsWith('data:image')) ? p.imagebase64 : '';
+            if (imgSrc && imgSrc.length > 500) { imgDisplay = `<img src="${imgSrc}" class="w-8 h-8 rounded-lg object-contain border border-slate-200 bg-white shrink-0 inline-block mr-2 shadow-sm" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';"><div class="hidden w-8 h-8 rounded-lg bg-slate-50 items-center justify-center text-slate-400 shrink-0 mr-2 border border-slate-200 shadow-inner"><i class="fa-solid fa-box text-[10px]"></i></div>`; }
+            tb.innerHTML += `
+            <tr class="border-b border-slate-100 hover:bg-slate-50">
+                <td class="p-2.5 text-[10px] font-bold text-slate-800 flex items-center">${imgDisplay} <span class="truncate max-w-[80px] leading-tight">${p.name||'--'}</span></td>
+                <td class="p-2.5 text-right text-indigo-600 font-mono text-[10px] font-bold">${p.price.toLocaleString()}</td>
+                <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded-md text-[9px] font-black ${p.stock<=p.alert?'bg-rose-100 text-rose-600 animate-pulse':'bg-slate-100 text-slate-600'}">${p.stock}</span></td>
+                <td class="p-2.5 text-center"><button onclick="editProduct('${p.id}')" class="bg-indigo-50 text-indigo-600 w-7 h-7 rounded-lg hover:bg-indigo-100 transition-colors shadow-sm"><i class="fa-solid fa-pen text-[10px]"></i></button></td>
+            </tr>`;
+        });
+      } catch(e){}
+    }
+
+    window.openProductModal = function() {
+        document.getElementById('p-id').value = '';
+        document.getElementById('p-name').value = '';
+        document.getElementById('p-unit').value = '';
+        document.getElementById('p-category').value = 'ប្រហិត';
+        document.getElementById('p-cost').value = '';
+        document.getElementById('p-price').value = '';
+        document.getElementById('p-stock').value = '';
+        document.getElementById('p-alert').value = '5';
+        document.getElementById('p-base64').value = '';
+        document.getElementById('img-preview-box').innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-2xl mb-1"></i><span class="text-[8px] font-semibold">ដាក់រូបភាព</span>';
+        document.getElementById('modal-title').innerText = "បន្ថែមទំនិញថ្មីចូលស្តុក";
+        document.getElementById('productModal').classList.remove('hidden');
+        document.getElementById('modal-overlay').classList.remove('hidden');
+    };
+
+    window.closeFormModal = function() {
+        document.getElementById('productModal').classList.add('hidden');
+        document.getElementById('modal-overlay').classList.add('hidden');
+    };
+
+    window.saveProduct = function() {
+        const idInput = document.getElementById('p-id').value;
+        const p = {
+            id: idInput || 'P' + Date.now(), 
+            name: document.getElementById('p-name').value.trim(), 
+            unit: document.getElementById('p-unit').value.trim() || 'គីឡូ', 
+            category: document.getElementById('p-category').value, 
+            cost: Number(document.getElementById('p-cost').value) || 0, 
+            price: Number(document.getElementById('p-price').value) || 0, 
+            stock: Number(document.getElementById('p-stock').value) || 0, 
+            alert: Number(document.getElementById('p-alert').value) || 5, 
+            imagebase64: document.getElementById('p-base64').value || ''
+        };
+        if(!p.name) return showMsg("សូមបញ្ចូលឈ្មោះទំនិញ!", true);
+        
+        const x = db.products.findIndex(a => String(a.id).toLowerCase() === String(p.id).toLowerCase()); 
+        if(x > -1) { db.products[x] = p; } else { db.products.push(p); }
+        
+        renderStock(); renderPOS(); postData('saveProduct', { data: p }); closeFormModal(); showMsg("រក្សាទុកទិន្នន័យស្តុកជោគជ័យ!");
+    };
+
+    window.editProduct = function(id) {
+        const p = db.products.find(x => String(x.id).toLowerCase() === String(id).toLowerCase()); 
+        if(!p) return;
+        document.getElementById('p-id').value = p.id; 
+        document.getElementById('p-name').value = p.name;
+        document.getElementById('p-unit').value = p.unit; 
+        document.getElementById('p-category').value = p.category;
+        document.getElementById('p-cost').value = p.cost; 
+        document.getElementById('p-price').value = p.price;
+        document.getElementById('p-stock').value = p.stock; 
+        document.getElementById('p-alert').value = p.alert;
+        
+        document.getElementById('p-base64').value = p.imagebase64 || '';
+        if(p.imagebase64 && p.imagebase64.length > 100) {
+            document.getElementById('img-preview-box').innerHTML = `<img src="${p.imagebase64}" class="w-full h-full object-contain rounded-2xl bg-white" onerror="this.parentElement.innerHTML='<i class=\\'fa-solid fa-cloud-arrow-up text-2xl mb-1\\'></i><span class=\\'text-[8px] font-semibold\\'>ដាក់រូបភាព</span>';">`;
+        } else { document.getElementById('img-preview-box').innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-2xl mb-1"></i><span class="text-[8px] font-semibold">ដាក់រូបភាព</span>'; }
+        
+        document.getElementById('modal-title').innerText = "កែប្រែព័ត៌មានទំនិញ";
+        document.getElementById('productModal').classList.remove('hidden');
+        document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    window.convertImageToBase64 = function(input) {
+      if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('p-base64').value = e.target.result;
+          document.getElementById('img-preview-box').innerHTML = `<img src="${e.target.result}" class="w-full h-full object-contain rounded-2xl bg-white">`;
+        };
+        reader.readAsDataURL(input.files[0]);
+      }
+    };
+
+    window.postData = postData;
+    function postData(action, payload) {
+        if(!endpoint) return;
+        try {
+            document.getElementById('sync-status').innerText = "កំពុងបញ្ជូន...";
+            document.getElementById('sync-indicator').className = "w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse";
+            fetch(endpoint, {
+                method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ action: action, ...payload })
+            }).then(() => { setTimeout(fetchAPI, 1000); }).catch(e => { setTimeout(fetchAPI, 2000); });
+        } catch(e){}
+    }
+
+    window.submitCustomer = function() {
+      const name = document.getElementById('cust-name').value.trim();
+      const phone = document.getElementById('cust-phone').value.trim();
+      if(!name) return showMsg("សូមបញ្ចូលឈ្មោះម៉ូយ!", true);
+      const newCust = { customerid: "CUST_" + Date.now(), customername: name, phone: phone };
+      db.customers.push(newCust);
+      postData('saveCustomer', { data: { name: name, phone: phone } });
+      syncUI(); closeModal('customerModal'); showMsg("បានរក្សាទុកឈ្មោះម៉ូយថ្មី!");
+    };
+
+    window.saveExp = function() {
+        const desc = document.getElementById('e-desc').value.trim();
+        const amt = Number(document.getElementById('e-amt').value) || 0;
+        if(!desc || amt <= 0) return showMsg("សូមបំពេញពណ៌នា និងចំនួនប្រាក់ចំណាយ!", true);
+        
+        const td = getLocalDate();
+        db.expenses.push({ date: td, description: desc, amount: amt });
+        postData('saveExpense', { data: { date: td, description: desc, amount: amt } });
+        
+        document.getElementById('e-desc').value = '';
+        document.getElementById('e-amt').value = '';
+        closeModal('expenseModal');
+        syncUI();
+        showMsg("កត់ត្រាការចំណាយដោយជោគជ័យ!");
+    }
+
+    window.changeReportPeriod = function(p) {
+        reportPeriod = p;
+        document.querySelectorAll('.period-btn').forEach(btn => { btn.className = "period-btn text-slate-500 text-[10px] py-2.5 rounded-lg font-bold transition-all bg-slate-50"; });
+        const actBtn = document.getElementById(`btn-period-${p}`);
+        if(actBtn) actBtn.className = "period-btn bg-indigo-600 text-white shadow-xs text-[10px] py-2.5 rounded-lg font-black transition-all border border-indigo-300";
+        
+        const startInput = document.getElementById('report-date-start'); const endInput = document.getElementById('report-date-end');
+        const now = new Date();
+        const localNow = new Date(now.getTime() - (now.getTimezoneOffset() * 60000));
+        const todayStr = localNow.toISOString().split('T')[0];
+        
+        if (p === 'daily') { startInput.value = todayStr; endInput.value = todayStr; } 
+        else if (p === 'weekly') {
+            const currentDay = localNow.getDay(); const distance = currentDay === 0 ? -6 : 1 - currentDay; 
+            const monday = new Date(localNow); monday.setDate(localNow.getDate() + distance);
+            const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+            startInput.value = monday.toISOString().split('T')[0]; endInput.value = sunday.toISOString().split('T')[0];
+        } 
+        else if (p === 'monthly') {
+            const firstDay = new Date(localNow.getFullYear(), localNow.getMonth(), 1);
+            const lastDay = new Date(localNow.getFullYear(), localNow.getMonth() + 1, 0);
+            startInput.value = new Date(firstDay.getTime() - (firstDay.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+            endInput.value = new Date(lastDay.getTime() - (lastDay.getTimezoneOffset() * 60000)).toISOString().split('T')[0];
+        } 
+        else if (p === 'yearly') { startInput.value = localNow.getFullYear() + "-01-01"; endInput.value = localNow.getFullYear() + "-12-31"; }
+        renderReports();
+    };
+
+    window.onManualDateChange = function() {
+        document.querySelectorAll('.period-btn').forEach(btn => { btn.className = "period-btn text-slate-500 text-[10px] py-2.5 rounded-lg font-bold transition-all bg-slate-50"; });
+        reportPeriod = 'custom'; renderReports();
+    };
+
+    function renderReports() {
+      try {
+        const startVal = document.getElementById('report-date-start').value; const endVal = document.getElementById('report-date-end').value;
+        const tb = document.getElementById('report-tbody'); if(!tb) return;
+        tb.innerHTML = ''; 
+        const tbx = document.getElementById('report-expenses-tbody'); tbx.innerHTML = '';
+        if(!startVal || !endVal) return;
+        
+        let r=0, c=0, ex=0; let items = {};
+        let periodLabel = "ប្រចាំថ្ងៃ";
+        if (reportPeriod === 'weekly') periodLabel = "ប្រចាំសប្តាហ៍"; else if (reportPeriod === 'monthly') periodLabel = "ប្រចាំខែ";
+        else if (reportPeriod === 'yearly') periodLabel = "ប្រចាំឆ្នាំ"; else if (reportPeriod === 'custom') periodLabel = "តាមកាលបរិច្ឆេទ";
+        
+        document.getElementById('report-period-title').innerText = periodLabel; document.getElementById('report-date-display').innerText = (startVal === endVal) ? startVal : `${startVal} ដល់ ${endVal}`;
+
+        db.salesHistory.forEach(s => {
+            const salesDate = getSafeDate(s.date);
+            if (salesDate >= startVal && salesDate <= endVal) {
+                r += Number(s.total||0); const p = db.products.find(x => x.id === s.productid); 
+                let itemCost = p ? Number(p.cost||0) : 0; c += itemCost * Number(s.qty||0);
+                const pid = s.productid;
+                if(!items[pid]) items[pid] = {n: s.productname||'--', q:0, cost: itemCost, t:0};
+                items[pid].q += Number(s.qty||0); items[pid].t += Number(s.total||0);
+            }
+        });
+
+        Object.values(items).forEach(i => { tb.innerHTML += `<tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors"><td class="p-2 text-slate-800 font-bold truncate max-w-[100px]">${i.n}</td><td class="p-2 text-center text-rose-500 font-bold font-mono">-${i.q}</td><td class="p-2 text-center text-slate-500 font-mono">${i.cost.toLocaleString()} ៛</td><td class="p-2 text-right text-slate-800 font-black font-mono">${i.t.toLocaleString()} ៛</td></tr>`; });
+        if (Object.keys(items).length === 0) tb.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-[10px] text-slate-400">មិនមានទិន្នន័យទេ</td></tr>`;
+
+        let expensesCount = 0;
+        db.expenses.forEach(e => {
+            const expDate = getSafeDate(e.date);
+            if (expDate >= startVal && expDate <= endVal) {
+                ex += Number(e.amount||0); expensesCount++;
+                tbx.innerHTML += `<tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[9.5px]"><td class="p-2 text-slate-400 font-mono font-medium">${expDate}</td><td class="p-2 text-slate-700 font-bold">${e.description||'--'}</td><td class="p-2 text-right text-rose-600 font-bold font-mono">${Number(e.amount||0).toLocaleString()} ៛</td></tr>`;
+            }
+        });
+        if (expensesCount === 0) tbx.innerHTML = `<tr><td colspan="3" class="text-center py-5 text-[9.5px] text-slate-400">មិនមានចំណាយទេ</td></tr>`;
+
+        const totalCapitalAndExpenses = c + ex; const netProfit = r - totalCapitalAndExpenses;
+        document.getElementById('rep-rev').innerText = r.toLocaleString()+' ៛'; document.getElementById('rep-cost').innerText = c.toLocaleString()+' ៛';
+        document.getElementById('rep-exp').innerText = ex.toLocaleString()+' ៛'; document.getElementById('rep-total-capital').innerText = totalCapitalAndExpenses.toLocaleString()+' ៛';
+        document.getElementById('rep-profit').innerText = netProfit.toLocaleString()+' ៛';
+
+        const htb = document.getElementById('invoice-history-tbody'); htb.innerHTML = ''; let uniqueInv = {};
+        db.salesHistory.forEach(s => {
+            const salesDate = getSafeDate(s.date);
+            if (salesDate >= startVal && salesDate <= endVal) {
+                let sid = s.invoiceid||'--';
+                if(!uniqueInv[sid]) { uniqueInv[sid] = { id: sid, name: s.customername||'--', total: 0, date: salesDate, items: [], seller: s.seller || '--', paymentmethod: s.paymentmethod || 'សាច់ប្រាក់' }; }
+                uniqueInv[sid].total += Number(s.total||0); uniqueInv[sid].items.push(s.productname||'--');
+            }
+        });
+        
+        const sortedInvoices = Object.values(uniqueInv).reverse();
+        if(sortedInvoices.length === 0) {
+            htb.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400 text-xs">មិនទាន់មានវិក្កយបត្រទេ</td></tr>`;
+        } else {
+            sortedInvoices.forEach(inv => {
+                htb.innerHTML += `
+                <tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                  <td class="py-3 px-2 font-bold text-slate-800 whitespace-nowrap"><span class="text-indigo-600 font-mono block leading-none font-bold mb-1">${inv.id}</span><span class="text-[8px] text-slate-400 font-normal">${inv.date}</span></td>
+                  <td class="py-3 px-2 text-[10px] font-bold text-slate-700 truncate max-w-[80px]">${inv.name}</td>
+                  <td class="py-3 px-2 text-[10px] font-bold text-slate-500 truncate max-w-[60px] uppercase">${inv.seller}</td>
+                  <td class="py-3 px-2 text-right font-black text-slate-800 text-[11px] font-mono whitespace-nowrap">${inv.total.toLocaleString()} ៛</td>
+                  <td class="py-3 px-2 text-center"><button onclick="reprintInvoice('${inv.id}')" class="bg-indigo-50 text-indigo-600 w-7 h-7 rounded-lg active:bg-indigo-100 transition-colors flex items-center justify-center mx-auto shadow-sm"><i class="fa-solid fa-eye text-xs"></i></button></td>
+                </tr>`;
+            });
+        }
+      } catch(e) { console.error("Report Error:", e); }
+    }
+
+    window.reprintInvoice = function(invId) {
+        const items = db.salesHistory.filter(s => s.invoiceid === invId); if(!items.length) return;
+        let recHtml = ''; let gTotal = 0;
+        items.forEach(i => {
+            gTotal += Number(i.total);
+            recHtml += `<tr class="font-bold"><td class="py-2.5 truncate max-w-[120px] text-[10px]">${i.productname||'--'}</td><td class="text-center py-2.5">${i.qty||0}</td><td class="text-right py-2.5 text-[11px] font-mono">${Number(i.total||0).toLocaleString()}</td></tr>`;
+        });
+        document.getElementById('rec-inv-id').innerText = "#" + invId;
+        const dateStr = items[0].date ? getSafeDate(items[0].date) : '';
+        document.getElementById('rec-date').innerText = new Date(dateStr).toLocaleString('km-KH'); 
+        document.getElementById('rec-customer').innerText = items[0].customername||'អតិថិជនទូទៅ';
+        document.getElementById('rec-seller-name').innerText = items[0].seller || 'ADMIN'; 
+        
+        document.getElementById('row-cashier').classList.remove('hidden');
+        document.getElementById('row-cust').classList.remove('hidden');
+        document.getElementById('row-pay').classList.remove('hidden');
+        document.getElementById('th-qty').innerText = "ចំនួន";
+        document.getElementById('rec-payment-method').innerText = items[0].paymentmethod || 'សាច់ប្រាក់';
+        
+        document.getElementById('btn-pdf-export').classList.add('hidden');
+        document.getElementById('btn-image-save').classList.remove('hidden');
+
+        document.getElementById('rec-items-body').innerHTML = recHtml;
+        document.getElementById('rec-total-label').innerText = "សរុបទឹកប្រាក់ (TOTAL)"; document.getElementById('rec-grand-total').innerText = gTotal.toLocaleString() + ' ៛';
+        document.getElementById('dynamic-receipt-extras').classList.add('hidden');
+        document.getElementById('rec-type-title').innerText = "វិក្កយបត្រ (RECEIPT)";
+        toggleModal('receiptModal');
+    };
+
+    window.triggerZReport = function() {
+        const startVal = document.getElementById('report-date-start').value; const endVal = document.getElementById('report-date-end').value;
+        if(!startVal || !endVal) return showMsg("សូមរើសពេលវេលាជាមុនសិន!", true);
+        
+        let recHtml = ''; let gTot = 0; let items = {}; let totalCost = 0;
+        db.salesHistory.forEach(x => {
+            const salesDate = getSafeDate(x.date);
+            if (salesDate >= startVal && salesDate <= endVal) {
+                const p = db.products.find(prod=>prod.id===x.productid);
+                if(p) totalCost += Number(p.cost||0)*Number(x.qty||0);
+                const pid = x.productid;
+                if(!items[pid]) items[pid]={n:x.productname||'--', q:0, t:0};
+                items[pid].q+=Number(x.qty||0); items[pid].t+=Number(x.total||0); gTot += Number(x.total||0);
+            }
+        });
+        let eTot = 0; db.expenses.forEach(e => { const expDate = getSafeDate(e.date); if (expDate >= startVal && expDate <= endVal) eTot += Number(e.amount||0); });
+
+        if(gTot === 0 && eTot === 0) return showMsg("គ្មានទិន្នន័យលក់ ឬចំណាយ សម្រាប់ពេលនេះទេ!", true);
+        
+        Object.values(items).forEach(i => { recHtml += `<tr class="font-bold"><td class="py-2.5 truncate max-w-[120px] text-[10px]">${i.n}</td><td class="text-center py-2.5">- ${i.q}</td><td class="text-right py-2.5 text-[11px] font-mono">${i.t.toLocaleString()}</td></tr>`; });
+
+        document.getElementById('rec-inv-id').innerText = "Z-REP";
+        document.getElementById('rec-date').innerText = (startVal === endVal) ? startVal : `${startVal} ដល់ ${endVal}`;
+        
+        document.getElementById('row-cashier').classList.remove('hidden');
+        document.getElementById('rec-seller-name').innerText = loggedInUser ? loggedInUser.username : "Admin";
+        document.getElementById('row-cust').classList.add('hidden');
+        document.getElementById('row-pay').classList.add('hidden');
+        document.getElementById('th-qty').innerText = "ចេញ";
+
+        document.getElementById('btn-pdf-export').classList.add('hidden');
+        document.getElementById('btn-image-save').classList.remove('hidden');
+
+        document.getElementById('rec-items-body').innerHTML = recHtml || `<tr><td colspan="3" class="text-center py-3 text-slate-400 text-[10px]">មិនមានការលក់ចេញទេ</td></tr>`;
+        
+        const totalZCapitalAndExpenses = totalCost + eTot; const netZProfit = gTot - totalZCapitalAndExpenses;
+        document.getElementById('rec-total-label').innerText = "ចំណូលសរុប (REVENUE)"; 
+        document.getElementById('rec-grand-total').innerText = gTot.toLocaleString() + ' ៛';
+        
+        const extrasHtml = `
+          <div class="flex justify-between"><span>ថ្លៃដើមទំនិញលក់ចេញ:</span><span>${totalCost.toLocaleString()} ៛</span></div>
+          <div class="flex justify-between"><span>ចំណាយសរុបផ្សេងៗ:</span><span>${eTot.toLocaleString()} ៛</span></div>
+          <div class="flex justify-between border-t border-slate-300 pt-1 mt-1"><span>ថ្លៃដើម + ចំណាយ៖</span><span>${totalZCapitalAndExpenses.toLocaleString()} ៛</span></div>
+          <div class="flex justify-between font-black pt-1.5 border-t border-slate-300 mt-1 text-[12px]"><span>ប្រាក់ចំណេញសុទ្ធ:</span><span>${netZProfit.toLocaleString()} ៛</span></div>
+        `;
+        document.getElementById('dynamic-receipt-extras').innerHTML = extrasHtml;
+        document.getElementById('dynamic-receipt-extras').classList.remove('hidden');
+        document.getElementById('rec-type-title').innerText = "បិទបញ្ជី (Z-REPORT)";
+        
+        toggleModal('receiptModal');
+    };
+
+    window.triggerStockReport = function() {
+        if(db.products.length === 0) return showMsg("ហាងរបស់បងមិនទាន់មានទំនិញក្នុងស្តុកទេ!", true);
+        
+        let recHtml = ''; 
+        let totalStockQty = 0; 
+        let totalCapitalValue = 0; 
+        let totalRetailValue = 0;
+
+        db.products.forEach(p => {
+            const stock = Number(p.stock) || 0;
+            const cost = Number(p.cost) || 0;
+            const price = Number(p.price) || 0;
+
+            totalStockQty += stock;
+            totalCapitalValue += (cost * stock);
+            totalRetailValue += (price * stock);
+            recHtml += `<tr class="font-bold"><td class="py-2.5 truncate max-w-[120px] text-[10px]">${p.name||'--'}</td><td class="text-center py-2.5">${stock} ${p.unit||''}</td><td class="text-right py-2.5 text-[11px] font-mono">${(price * stock).toLocaleString()} ៛</td></tr>`;
+        });
+
+        document.getElementById('rec-inv-id').innerText = "STK-" + getLocalDate().replace(/-/g, '');
+        document.getElementById('rec-date').innerText = new Date().toLocaleString('km-KH');
+        
+        document.getElementById('row-cashier').classList.add('hidden');
+        document.getElementById('row-cust').classList.add('hidden');
+        document.getElementById('row-pay').classList.add('hidden');
+        document.getElementById('th-qty').innerText = "សល់";
+        
+        document.getElementById('btn-pdf-export').classList.remove('hidden');
+        document.getElementById('btn-image-save').classList.add('hidden'); 
+
+        document.getElementById('rec-items-body').innerHTML = recHtml;
+        
+        document.getElementById('rec-total-label').innerText = "សរុបតម្លៃលក់ (RETAIL)"; 
+        document.getElementById('rec-grand-total').innerText = totalRetailValue.toLocaleString() + ' ៛';
+        
+        const extrasHtml = `
+          <div class="flex justify-between"><span>ចំនួនមុខទំនិញសរុប:</span><span>${totalStockQty.toLocaleString()} ឯកតា</span></div>
+          <div class="flex justify-between border-t border-slate-300 pt-1 mt-1"><span>ទុនសរុបក្នុងស្តុក (CAPITAL):</span><span>${totalCapitalValue.toLocaleString()} ៛</span></div>
+        `;
+        document.getElementById('dynamic-receipt-extras').innerHTML = extrasHtml;
+        document.getElementById('dynamic-receipt-extras').classList.remove('hidden');
+        document.getElementById('rec-type-title').innerText = "របាយការណ៍ស្តុក (INVENTORY)";
+
+        toggleModal('receiptModal');
+    };
+
+    window.exportReceiptToPDF = function() {
+        const element = document.getElementById('capture-receipt-area');
+        if(!element) return;
+        
+        showMsg("កំពុងទាញយកជា PDF...");
+        const invId = document.getElementById('rec-inv-id').innerText;
+        
+        const opt = {
+          margin:       0.3,
+          filename:     `Stock_Report_${invId}.pdf`,
+          image:        { type: 'jpeg', quality: 0.98 },
+          html2canvas:  { scale: 2.5, useCORS: true },
+          jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+        };
+        
+        html2pdf().set(opt).from(element).save().then(() => {
+            showMsg("នាំចេញជា PDF ជោគជ័យ!");
+        }).catch(err => {
+            showMsg("មានបញ្ហាក្នុងការបង្កើត PDF!", true);
+        });
+    };
+
+    window.saveSlipAsImage = function() {
+        const area = document.getElementById('capture-receipt-area'); if(!area) return;
+        showMsg("កំពុងបំប្លែង និងរក្សាទុកជារូបភាព...");
+        html2canvas(area, { scale: 3, useCORS: true, backgroundColor: "#ffffff" }).then(canvas => {
+            const imgData = canvas.toDataURL('image/png'); const link = document.createElement('a');
+            link.download = `Receipt_${document.getElementById('rec-inv-id').innerText}.png`; link.href = imgData;
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+            showMsg("រក្សាទុករូបភាពចូលទូរសព្ទជោគជ័យ!");
+        });
+    };
+
+    // 💡 ធានាថាកូដដំណើរការ Onload Safe មិនគាំងទោះមានបញ្ហាអីក៏ដោយ
+    window.addEventListener('DOMContentLoaded', () => {
+        try {
+            document.getElementById('clock').innerText = new Date().toLocaleTimeString('km-KH', {hour: '2-digit', minute:'2-digit'});
+            applySystemConfig();
+            
+            // ផ្ទុកទិន្នន័យគំរូជាបណ្តោះអាសន្ន ការពារកូដគាំង។
+            db.products = JSON.parse(JSON.stringify(fallbackProducts));
+            syncUI();
+
+            fetchAPI();
+        } catch(e) {
+            console.error("Safety Catch on DOMContentLoaded:", e);
+        }
+    });
+
+  </script>
+</body>
+</html>
